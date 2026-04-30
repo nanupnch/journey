@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>months</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* paper & text */
+    --paper:       #F0EBDD;
+    --ink:         #2A2218;
+    --muted:       #7A7062;
+
+    /* three cycles — distinguished by hue, similar in luminance */
+    --ink-warm:    #A89074;
+    --ink-deep:    #918171;
+    --ink-cool:    #8E96A0;
+
+    /* present and what is to come */
+    --accent:      #B58468;
+    --faint:       #DED4C0;
+    --ghost-fill:  #E8E2D0;
+
+    /* mobile baseline (< 600px) — 2-col cycle, smallest cells */
+    --cell-w:        11px;
+    --cell-h:        8px;
+    --cell-radius:   1px;
+    --col-gap:       2px;
+    --row-gap:       2px;
+    --phase-col-gap: 16px;
+    --phase-row-gap: 16px;
+    --cycle-gap:     32px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'EB Garamond', Georgia, 'Times New Roman', serif;
+    font-feature-settings: "tnum" 1, "kern" 1, "liga" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.75rem 0.75rem 2.25rem;
+  }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.25rem;
+    width: 100%;
+  }
+
+  /* ---------- grid: cycles → phases → months ---------- */
+
+  .grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cycle-gap);
+    align-items: center;
+  }
+
+  .cycle-group {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: var(--phase-row-gap) var(--phase-col-gap);
+    justify-content: center;
+  }
+
+  /* orphan (3rd phase) gets centered across both columns on mobile */
+  .cycle-group > .phase-block:nth-child(3) {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  .phase-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--row-gap);
+  }
+
+  .month-row {
+    display: flex;
+    gap: var(--col-gap);
+  }
+
+  .cell {
+    width:  var(--cell-w);
+    height: var(--cell-h);
+    flex-shrink: 0;
+    border-radius: var(--cell-radius);
+    background: var(--faint);
+  }
+
+  .cycle-1 .cell.past { background: var(--ink-warm); }
+  .cycle-2 .cell.past { background: var(--ink-deep); }
+  .cycle-3 .cell.past { background: var(--ink-cool); }
+
+  .cell.today { background: var(--accent); }
+
+  /* the bonus 21 years */
+  .ghost-cycle .cell        { background: var(--ghost-fill); }
+  .ghost-cycle .cell.today  { background: var(--accent); }
+
+  .cycle-group.ghost-cycle { display: none; }
+  body.show-extended .cycle-group.ghost-cycle { display: grid; }
+
+  /* ---------- meta ---------- */
+
+  .meta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.85rem;
+    text-align: center;
+  }
+
+  .position {
+    font-size: 0.95rem;
+    letter-spacing: 0.015em;
+    color: var(--ink);
+    font-feature-settings: "tnum" 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .position .extended {
+    display: none;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.45rem;
+    font-style: italic;
+    letter-spacing: 0.02em;
+  }
+
+  body.show-extended .position .extended { display: block; }
+
+  .phase {
+    font-size: 1.45rem;
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: 0.045em;
+    color: var(--ink);
+    line-height: 1;
+  }
+
+  /* ---------- disclosure ---------- */
+
+  .disclosure {
+    margin-top: 0.5rem;
+    display: flex;
+    flex-direction: row;
+    gap: 1.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .disclosure button {
+    background: none;
+    border: 0;
+    padding: 0.4rem 0;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.88rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    border-bottom: 1px dotted transparent;
+    transition: color 0.3s ease, border-color 0.3s ease;
+  }
+
+  .disclosure button:hover,
+  .disclosure button.active {
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+  }
+
+  /* ---------- phases panel ---------- */
+
+  .phases-panel {
+    display: none;
+    margin-top: 1.25rem;
+    width: 100%;
+    max-width: 32rem;
+  }
+
+  body.show-phases .phases-panel { display: block; }
+
+  .phases-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+  }
+
+  .phase-entry {
+    display: grid;
+    grid-template-columns: 3.25rem 1fr 0.85rem;
+    column-gap: 0.75rem;
+    align-items: baseline;
+    color: var(--muted);
+    transition: color 0.4s;
+  }
+
+  .phase-entry.current { color: var(--ink); }
+
+  .phase-entry .years {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    font-size: 0.9rem;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .phase-entry .name {
+    font-style: italic;
+    font-size: 1rem;
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .phase-entry .marker {
+    color: var(--accent);
+    text-align: center;
+    font-size: 1rem;
+    line-height: 1;
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .phase-entry .desc {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    margin-top: 0.35rem;
+    color: var(--muted);
+    max-width: 24rem;
+  }
+
+  .cycle-divider {
+    display: grid;
+    grid-template-columns: 3.25rem 1fr 0.85rem;
+    column-gap: 0.75rem;
+    margin: 0.4rem 0;
+  }
+
+  .cycle-divider::after {
+    content: "";
+    grid-column: 2;
+    height: 1px;
+    background: var(--faint);
+    align-self: center;
+  }
+
+  /* ---------- small tablet (600 - 767px): 3-col with compact cells ---------- */
+  /* This tier exists because at 600-767px the "real" tablet cells overflow.    */
+
+  @media (min-width: 600px) {
+    :root {
+      --cell-w:        13px;
+      --cell-h:        9px;
+      --cell-radius:   2px;
+      --phase-col-gap: 18px;
+      --phase-row-gap: 18px;
+      --cycle-gap:     38px;
+    }
+
+    body { padding: 2rem 0.75rem 2.5rem; }
+    main { gap: 2.5rem; }
+
+    .cycle-group {
+      grid-template-columns: repeat(3, auto);
+    }
+
+    /* 3-col layout: no orphan, 3rd phase fills row 1 col 3 naturally */
+    .cycle-group > .phase-block:nth-child(3) {
+      grid-column: auto;
+      justify-self: auto;
+    }
+  }
+
+  /* ---------- tablet (768 - 1023px): roomier ---------- */
+
+  @media (min-width: 768px) {
+    :root {
+      --cell-w:        16px;
+      --cell-h:        11px;
+      --col-gap:       2px;
+      --row-gap:       2px;
+      --phase-col-gap: 24px;
+      --phase-row-gap: 24px;
+      --cycle-gap:     44px;
+    }
+
+    body { padding: 2.5rem 1.25rem 2.75rem; }
+    main { gap: 2.5rem; }
+    .meta { gap: 1rem; }
+    .phase { font-size: 1.6rem; }
+    .position { font-size: 1rem; }
+    .position .extended { font-size: 0.9rem; }
+    .disclosure { gap: 2rem; }
+
+    .phase-entry {
+      grid-template-columns: 4rem 1fr 1rem;
+      column-gap: 1rem;
+    }
+    .phase-entry .years { font-size: 0.95rem; }
+    .phase-entry .name  { font-size: 1.05rem; }
+    .phase-entry .desc  { font-size: 0.95rem; max-width: 26rem; }
+    .cycle-divider {
+      grid-template-columns: 4rem 1fr 1rem;
+      column-gap: 1rem;
+    }
+  }
+
+  /* ---------- desktop (1024px+) ---------- */
+
+  @media (min-width: 1024px) {
+    :root {
+      --cell-w:        22px;
+      --cell-h:        14px;
+      --col-gap:       3px;
+      --row-gap:       3px;
+      --phase-col-gap: 32px;
+      --phase-row-gap: 32px;
+      --cycle-gap:     56px;
+    }
+
+    body { padding: 3.5rem 1.5rem 3rem; }
+    main { gap: 2.75rem; }
+    .phase { font-size: 1.75rem; }
+    .position { font-size: 1.05rem; }
+    .disclosure { gap: 2.25rem; }
+
+    .phase-entry .desc { max-width: 28rem; }
+  }
+</style>
+</head>
+<body>
+  <main>
+    <div class="grid" id="grid" aria-label="A life in months"></div>
+
+    <div class="meta">
+      <div class="position" id="position"></div>
+      <div class="phase" id="phase"></div>
+    </div>
+
+    <nav class="disclosure" aria-label="reveal">
+      <button id="toggle-extended" type="button">if fortunate, 84</button>
+      <button id="toggle-phases"   type="button">phases</button>
+    </nav>
+
+    <aside class="phases-panel" id="phases-panel" aria-label="the nine phases">
+      <ul class="phases-list" id="phases-list"></ul>
+    </aside>
+  </main>
+
+  <script>
+    // — set this to your exact birth date —
+    // months are 0-indexed: 3 = April
+    const BIRTH = new Date(1998, 3, 15);
+
+    const DEFAULT_YEARS   = 63;
+    const EXTENDED_YEARS  = 84;
+    const MONTHS_PER_ROW  = 12;
+    const ROWS_PER_PHASE  = 7;
+
+    const PHASES = [
+      { name: 'body',        start: 0,  end: 7,
+        desc: 'the world arrives through the senses, before words arrive to name it.' },
+      { name: 'feeling',     start: 7,  end: 14,
+        desc: 'imagination wakes; the world fills with affection and weather.' },
+      { name: 'thinking',    start: 14, end: 21,
+        desc: "judgment becomes one's own; the search for truth begins in earnest." },
+      { name: 'testing',     start: 21, end: 28,
+        desc: 'ambitions form, edges are met. the self is sketched against what it is not.' },
+      { name: 'refining',    start: 28, end: 35,
+        desc: 'chosen paths deepen. the question shifts from what to do, to how to do it well.' },
+      { name: 'reckoning',   start: 35, end: 42,
+        desc: 'an honest accounting begins of what was promised, what was made, what was missed.' },
+      { name: 'giving',      start: 42, end: 49,
+        desc: 'what was built begins to give back. a turning toward those still beginning.' },
+      { name: 'integrating', start: 49, end: 56,
+        desc: 'threads gather. the work becomes quieter, less, and truer.' },
+      { name: 'releasing',   start: 56, end: 63,
+        desc: "the grip loosens. presence becomes its own offering." }
+    ];
+
+    function position(now) {
+      now = now || new Date();
+
+      let yearOfAge = now.getFullYear() - BIRTH.getFullYear();
+      const beforeBirthdayThisYear =
+        now.getMonth() < BIRTH.getMonth() ||
+        (now.getMonth() === BIRTH.getMonth() && now.getDate() < BIRTH.getDate());
+      if (beforeBirthdayThisYear) yearOfAge -= 1;
+
+      const lastBirthdayYear = BIRTH.getFullYear() + yearOfAge;
+      let monthsIntoYear =
+        (now.getFullYear() - lastBirthdayYear) * 12 +
+        (now.getMonth() - BIRTH.getMonth());
+      if (now.getDate() < BIRTH.getDate()) monthsIntoYear -= 1;
+      monthsIntoYear = Math.max(0, Math.min(MONTHS_PER_ROW - 1, monthsIntoYear));
+
+      const monthsLived = yearOfAge * 12 + monthsIntoYear;
+
+      return { row: yearOfAge, col: monthsIntoYear, monthsLived };
+    }
+
+    function buildPhaseBlock(phase, pos) {
+      const block = document.createElement('div');
+      block.className = 'phase-block';
+
+      for (let r = 0; r < ROWS_PER_PHASE; r++) {
+        const monthRow = document.createElement('div');
+        monthRow.className = 'month-row';
+
+        const absoluteRow = phase.start + r;
+
+        for (let c = 0; c < MONTHS_PER_ROW; c++) {
+          const cell = document.createElement('div');
+          let cls = 'cell ';
+          if      (absoluteRow <  pos.row || (absoluteRow === pos.row && c < pos.col)) cls += 'past';
+          else if (absoluteRow === pos.row && c === pos.col)                           cls += 'today';
+          else                                                                         cls += 'future';
+          cell.className = cls;
+          monthRow.appendChild(cell);
+        }
+        block.appendChild(monthRow);
+      }
+      return block;
+    }
+
+    function buildGrid() {
+      const grid = document.getElementById('grid');
+      const pos  = position();
+
+      // three default cycles (always shown)
+      const cycles = [
+        [PHASES[0], PHASES[1], PHASES[2]],
+        [PHASES[3], PHASES[4], PHASES[5]],
+        [PHASES[6], PHASES[7], PHASES[8]]
+      ];
+
+      cycles.forEach((phases, i) => {
+        const cycleEl = document.createElement('div');
+        cycleEl.className = 'cycle-group cycle-' + (i + 1);
+        for (const phase of phases) {
+          cycleEl.appendChild(buildPhaseBlock(phase, pos));
+        }
+        grid.appendChild(cycleEl);
+      });
+
+      // fourth cycle (ghost — revealed only when extended)
+      const ghostEl = document.createElement('div');
+      ghostEl.className = 'cycle-group ghost-cycle';
+      for (let i = 0; i < 3; i++) {
+        ghostEl.appendChild(buildPhaseBlock({
+          start: 63 + i * 7,
+          end:   70 + i * 7
+        }, pos));
+      }
+      grid.appendChild(ghostEl);
+
+      // — position line —
+      const totalDefault  = DEFAULT_YEARS  * MONTHS_PER_ROW;
+      const totalExtended = EXTENDED_YEARS * MONTHS_PER_ROW;
+      const fmt = n => n.toLocaleString('en-US');
+
+      document.getElementById('position').innerHTML =
+        `month ${fmt(pos.monthsLived)} of ${fmt(totalDefault)}` +
+        `<span class="extended">or ${fmt(totalExtended)}, if fortunate</span>`;
+
+      // — current phase —
+      const current = PHASES.find(p => pos.row >= p.start && pos.row < p.end);
+      document.getElementById('phase').textContent = current ? current.name : '—';
+
+      // — phases list —
+      const list = document.getElementById('phases-list');
+      PHASES.forEach((p, i) => {
+        if (i > 0 && i % 3 === 0) {
+          const sep = document.createElement('li');
+          sep.className = 'cycle-divider';
+          list.appendChild(sep);
+        }
+        const li = document.createElement('li');
+        li.className = 'phase-entry';
+        if (current && current.name === p.name) li.classList.add('current');
+        li.innerHTML =
+          `<span class="years">${p.start}–${p.end}</span>` +
+          `<span class="name">${p.name}</span>` +
+          `<span class="marker">${current && current.name === p.name ? '·' : ''}</span>` +
+          `<span class="desc">${p.desc}</span>`;
+        list.appendChild(li);
+      });
+    }
+
+    document.getElementById('toggle-extended').addEventListener('click', e => {
+      document.body.classList.toggle('show-extended');
+      e.currentTarget.classList.toggle('active');
+    });
+
+    document.getElementById('toggle-phases').addEventListener('click', e => {
+      document.body.classList.toggle('show-phases');
+      e.currentTarget.classList.toggle('active');
+    });
+
+    buildGrid();
+  </script>
+</body>
+</html>
