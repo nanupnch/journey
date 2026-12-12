@@ -27,8 +27,6 @@
     /* mobile baseline (< 600px) — 2-col cycle, smallest cells */
     --cell-w:        11px;
     --cell-h:        8px;
-    --cell-radius:   1px;
-    --col-gap:       2px;
     --row-gap:       2px;
     --phase-col-gap: 16px;
     --phase-row-gap: 16px;
@@ -95,15 +93,29 @@
 
   .month-row {
     display: flex;
-    gap: var(--col-gap);
   }
 
   .cell {
     width:  var(--cell-w);
     height: var(--cell-h);
     flex-shrink: 0;
-    border-radius: var(--cell-radius);
+    position: relative;
     background: var(--faint);
+  }
+
+  /* Keep the overview quiet and reserve month detail for the current year. */
+  .grid:not(.all-months) .month-row:not(:has(.today)) .cell.past {
+    opacity: 0.75;
+  }
+
+  .month-row:has(.today) .cell + .cell::before,
+  .all-months .cell + .cell::before {
+    content: "";
+    position: absolute;
+    inset-block: 2px;
+    inset-inline-start: 0;
+    width: 1px;
+    background: var(--paper);
   }
 
   .cycle-1 .cell.past { background: var(--ink-warm); }
@@ -115,7 +127,9 @@
   .cell.today {
     background: var(--accent);
     outline: 1px solid var(--ink);
+    outline-offset: -1px;
   }
+  .cell.today::before { display: none; }
 
   /* ---------- meta ---------- */
 
@@ -185,7 +199,8 @@
   }
 
   .disclosure button:hover,
-  .disclosure button[aria-expanded="true"] {
+  .disclosure button[aria-expanded="true"],
+  .disclosure button[aria-pressed="true"] {
     color: var(--ink);
     border-bottom-color: var(--ink);
   }
@@ -274,7 +289,6 @@
     :root {
       --cell-w:        13px;
       --cell-h:        9px;
-      --cell-radius:   2px;
       --phase-col-gap: 18px;
       --phase-row-gap: 18px;
       --cycle-gap:     38px;
@@ -300,7 +314,6 @@
     :root {
       --cell-w:        16px;
       --cell-h:        11px;
-      --col-gap:       2px;
       --row-gap:       2px;
       --phase-col-gap: 24px;
       --phase-row-gap: 24px;
@@ -333,7 +346,6 @@
     :root {
       --cell-w:        22px;
       --cell-h:        14px;
-      --col-gap:       3px;
       --row-gap:       3px;
       --phase-col-gap: 32px;
       --phase-row-gap: 32px;
@@ -356,11 +368,12 @@
     <div class="grid" id="grid" aria-hidden="true"></div>
 
     <div class="meta">
-      <div class="position"><span id="position"></span><span class="visually-hidden">. each cell is one month. the current month is outlined.</span></div>
+      <div class="position"><span id="position"></span><span class="visually-hidden">. Each strip is one year. The current year shows individual months, with this month outlined.</span></div>
       <div class="phase" id="phase"></div>
     </div>
 
     <nav class="disclosure" aria-label="reveal">
+      <button type="button" id="month-detail" aria-pressed="false" aria-controls="grid">show every month</button>
       <button type="button" aria-expanded="false" aria-controls="extra-cycle">show another 21 years</button>
       <button type="button" aria-expanded="false" aria-controls="phases-panel">how I picture the years</button>
       <button type="button" aria-expanded="false" aria-controls="reflection">this month</button>
@@ -503,7 +516,13 @@
       });
     }
 
-    for (const button of document.querySelectorAll('button[aria-controls]')) {
+    const monthDetail = document.getElementById('month-detail');
+    monthDetail.addEventListener('click', () => {
+      const enabled = document.getElementById('grid').classList.toggle('all-months');
+      monthDetail.setAttribute('aria-pressed', String(enabled));
+    });
+
+    for (const button of document.querySelectorAll('button[aria-expanded][aria-controls]')) {
       button.addEventListener('click', () => {
         const panel = document.getElementById(button.getAttribute('aria-controls'));
         panel.hidden = !panel.hidden;
