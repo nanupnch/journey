@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>months</title>
+<title>my life in months</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
@@ -36,6 +36,7 @@
   }
 
   *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
 
   html, body {
     margin: 0;
@@ -109,14 +110,12 @@
   .cycle-2 .cell.past { background: var(--ink-deep); }
   .cycle-3 .cell.past { background: var(--ink-cool); }
 
-  .cell.today { background: var(--accent); }
-
-  /* the bonus 21 years */
-  .ghost-cycle .cell        { background: var(--ghost-fill); }
-  .ghost-cycle .cell.today  { background: var(--accent); }
-
-  .cycle-group.ghost-cycle { display: none; }
-  body.show-extended .cycle-group.ghost-cycle { display: grid; }
+  .later-cycle .cell.past { background: var(--ink-cool); }
+  .later-cycle .cell.future { background: var(--ghost-fill); }
+  .cell.today {
+    background: var(--accent);
+    outline: 1px solid var(--ink);
+  }
 
   /* ---------- meta ---------- */
 
@@ -136,24 +135,28 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .position .extended {
-    display: none;
-    font-size: 0.85rem;
-    color: var(--muted);
-    margin-top: 0.45rem;
-    font-style: italic;
-    letter-spacing: 0.02em;
-  }
-
-  body.show-extended .position .extended { display: block; }
-
-  .phase {
+  h1 {
+    margin: 0;
     font-size: 1.45rem;
     font-style: italic;
     font-weight: 400;
     letter-spacing: 0.045em;
     color: var(--ink);
     line-height: 1;
+  }
+  .phase, .reflection {
+    margin: 0;
+    font-style: italic;
+    text-align: center;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* ---------- disclosure ---------- */
@@ -182,7 +185,7 @@
   }
 
   .disclosure button:hover,
-  .disclosure button.active {
+  .disclosure button[aria-expanded="true"] {
     color: var(--ink);
     border-bottom-color: var(--ink);
   }
@@ -190,13 +193,10 @@
   /* ---------- phases panel ---------- */
 
   .phases-panel {
-    display: none;
     margin-top: 1.25rem;
     width: 100%;
     max-width: 32rem;
   }
-
-  body.show-phases .phases-panel { display: block; }
 
   .phases-list {
     list-style: none;
@@ -310,9 +310,8 @@
     body { padding: 2.5rem 1.25rem 2.75rem; }
     main { gap: 2.5rem; }
     .meta { gap: 1rem; }
-    .phase { font-size: 1.6rem; }
+    h1 { font-size: 1.6rem; }
     .position { font-size: 1rem; }
-    .position .extended { font-size: 0.9rem; }
     .disclosure { gap: 2rem; }
 
     .phase-entry {
@@ -343,7 +342,7 @@
 
     body { padding: 3.5rem 1.5rem 3rem; }
     main { gap: 2.75rem; }
-    .phase { font-size: 1.75rem; }
+    h1 { font-size: 1.75rem; }
     .position { font-size: 1.05rem; }
     .disclosure { gap: 2.25rem; }
 
@@ -353,19 +352,22 @@
 </head>
 <body>
   <main>
-    <div class="grid" id="grid" aria-label="A life in months"></div>
+    <h1>my life in months</h1>
+    <div class="grid" id="grid" aria-hidden="true"></div>
 
     <div class="meta">
-      <div class="position" id="position"></div>
+      <div class="position"><span id="position"></span><span class="visually-hidden">. each cell is one month. the current month is outlined.</span></div>
       <div class="phase" id="phase"></div>
     </div>
 
     <nav class="disclosure" aria-label="reveal">
-      <button id="toggle-extended" type="button">if fortunate, 84</button>
-      <button id="toggle-phases"   type="button">phases</button>
+      <button type="button" aria-expanded="false" aria-controls="extra-cycle">show another 21 years</button>
+      <button type="button" aria-expanded="false" aria-controls="phases-panel">how I picture the years</button>
+      <button type="button" aria-expanded="false" aria-controls="reflection">this month</button>
     </nav>
 
-    <aside class="phases-panel" id="phases-panel" aria-label="the nine phases">
+    <p class="reflection" id="reflection" hidden>Who would I like to make time for this month?</p>
+    <aside class="phases-panel" id="phases-panel" aria-label="how I picture the years" hidden>
       <ul class="phases-list" id="phases-list"></ul>
     </aside>
   </main>
@@ -375,30 +377,30 @@
     // months are 0-indexed: 3 = April
     const BIRTH = new Date(1998, 3, 15);
 
-    const DEFAULT_YEARS   = 63;
-    const EXTENDED_YEARS  = 84;
     const MONTHS_PER_ROW  = 12;
     const ROWS_PER_PHASE  = 7;
+    const PHASES_PER_CYCLE = 3;
+    const YEARS_PER_CYCLE = ROWS_PER_PHASE * PHASES_PER_CYCLE;
 
     const PHASES = [
       { name: 'body',        start: 0,  end: 7,
-        desc: 'the world arrives through the senses, before words arrive to name it.' },
+        desc: 'Which sounds, smells, and textures do I still remember?' },
       { name: 'feeling',     start: 7,  end: 14,
-        desc: 'imagination wakes; the world fills with affection and weather.' },
+        desc: 'Where did my imagination take me? Who came along?' },
       { name: 'thinking',    start: 14, end: 21,
-        desc: "judgment becomes one's own; the search for truth begins in earnest." },
+        desc: 'When did I first change my own mind about something important?' },
       { name: 'testing',     start: 21, end: 28,
-        desc: 'ambitions form, edges are met. the self is sketched against what it is not.' },
+        desc: 'What did I learn by trying something for myself?' },
       { name: 'refining',    start: 28, end: 35,
-        desc: 'chosen paths deepen. the question shifts from what to do, to how to do it well.' },
+        desc: 'What do I want to learn more deeply?' },
       { name: 'reckoning',   start: 35, end: 42,
-        desc: 'an honest accounting begins of what was promised, what was made, what was missed.' },
+        desc: 'Which promises do I still want to keep?' },
       { name: 'giving',      start: 42, end: 49,
-        desc: 'what was built begins to give back. a turning toward those still beginning.' },
+        desc: 'Who could use something I have learned?' },
       { name: 'integrating', start: 49, end: 56,
-        desc: 'threads gather. the work becomes quieter, less, and truer.' },
+        desc: 'Which parts of my life have begun to fit together?' },
       { name: 'releasing',   start: 56, end: 63,
-        desc: "the grip loosens. presence becomes its own offering." }
+        desc: 'What might I be ready to put down?' }
     ];
 
     function position(now) {
@@ -422,7 +424,7 @@
       return { row: yearOfAge, col: monthsIntoYear, monthsLived };
     }
 
-    function buildPhaseBlock(phase, pos) {
+    function buildPhaseBlock(startYear, pos) {
       const block = document.createElement('div');
       block.className = 'phase-block';
 
@@ -430,7 +432,7 @@
         const monthRow = document.createElement('div');
         monthRow.className = 'month-row';
 
-        const absoluteRow = phase.start + r;
+        const absoluteRow = startYear + r;
 
         for (let c = 0; c < MONTHS_PER_ROW; c++) {
           const cell = document.createElement('div');
@@ -446,81 +448,86 @@
       return block;
     }
 
-    function buildGrid() {
+    function buildGrid(pos) {
       const grid = document.getElementById('grid');
-      const pos  = position();
-
-      // three default cycles (always shown)
-      const cycles = [
-        [PHASES[0], PHASES[1], PHASES[2]],
-        [PHASES[3], PHASES[4], PHASES[5]],
-        [PHASES[6], PHASES[7], PHASES[8]]
-      ];
-
-      cycles.forEach((phases, i) => {
-        const cycleEl = document.createElement('div');
-        cycleEl.className = 'cycle-group cycle-' + (i + 1);
-        for (const phase of phases) {
-          cycleEl.appendChild(buildPhaseBlock(phase, pos));
+      const namedCycles = Math.ceil(PHASES.length / PHASES_PER_CYCLE);
+      const visibleCycles = Math.max(namedCycles, Math.floor(pos.row / YEARS_PER_CYCLE) + 1);
+      const extended = document.querySelector('[aria-controls="extra-cycle"]');
+      grid.replaceChildren();
+      for (let i = 0; i <= visibleCycles; i++) {
+        const cycle = document.createElement('div');
+        cycle.className = 'cycle-group ' + (i < namedCycles ? 'cycle-' + (i + 1) : 'later-cycle');
+        const start = i * YEARS_PER_CYCLE;
+        for (let p = 0; p < PHASES_PER_CYCLE; p++) {
+          cycle.appendChild(buildPhaseBlock(start + p * ROWS_PER_PHASE, pos));
         }
-        grid.appendChild(cycleEl);
-      });
-
-      // fourth cycle (ghost — revealed only when extended)
-      const ghostEl = document.createElement('div');
-      ghostEl.className = 'cycle-group ghost-cycle';
-      for (let i = 0; i < 3; i++) {
-        ghostEl.appendChild(buildPhaseBlock({
-          start: 63 + i * 7,
-          end:   70 + i * 7
-        }, pos));
+        if (i === visibleCycles) {
+          cycle.id = 'extra-cycle';
+          cycle.hidden = extended.getAttribute('aria-expanded') !== 'true';
+        }
+        grid.appendChild(cycle);
       }
-      grid.appendChild(ghostEl);
 
-      // — position line —
-      const totalDefault  = DEFAULT_YEARS  * MONTHS_PER_ROW;
-      const totalExtended = EXTENDED_YEARS * MONTHS_PER_ROW;
-      const fmt = n => n.toLocaleString('en-US');
-
-      document.getElementById('position').innerHTML =
-        `month ${fmt(pos.monthsLived)} of ${fmt(totalDefault)}` +
-        `<span class="extended">or ${fmt(totalExtended)}, if fortunate</span>`;
+      const unit = pos.monthsLived === 1 ? 'month' : 'months';
+      document.getElementById('position').textContent =
+        `${pos.monthsLived.toLocaleString('en-US')} ${unit} lived`;
 
       // — current phase —
       const current = PHASES.find(p => pos.row >= p.start && pos.row < p.end);
-      document.getElementById('phase').textContent = current ? current.name : '—';
+      const phaseLabel = document.getElementById('phase');
+      phaseLabel.hidden = !current;
+      phaseLabel.textContent = current ? current.name : '';
 
       // — phases list —
       const list = document.getElementById('phases-list');
+      list.replaceChildren();
       PHASES.forEach((p, i) => {
-        if (i > 0 && i % 3 === 0) {
+        if (i > 0 && i % PHASES_PER_CYCLE === 0) {
           const sep = document.createElement('li');
           sep.className = 'cycle-divider';
+          sep.setAttribute('aria-hidden', 'true');
           list.appendChild(sep);
         }
         const li = document.createElement('li');
         li.className = 'phase-entry';
-        if (current && current.name === p.name) li.classList.add('current');
+        if (p === current) {
+          li.classList.add('current');
+          li.setAttribute('aria-current', 'true');
+        }
         li.innerHTML =
           `<span class="years">${p.start}–${p.end}</span>` +
           `<span class="name">${p.name}</span>` +
-          `<span class="marker">${current && current.name === p.name ? '·' : ''}</span>` +
+          `<span class="marker" aria-hidden="true">${current === p ? '·' : ''}</span>` +
           `<span class="desc">${p.desc}</span>`;
         list.appendChild(li);
       });
     }
 
-    document.getElementById('toggle-extended').addEventListener('click', e => {
-      document.body.classList.toggle('show-extended');
-      e.currentTarget.classList.toggle('active');
-    });
+    for (const button of document.querySelectorAll('button[aria-controls]')) {
+      button.addEventListener('click', () => {
+        const panel = document.getElementById(button.getAttribute('aria-controls'));
+        panel.hidden = !panel.hidden;
+        button.setAttribute('aria-expanded', String(!panel.hidden));
+        if (panel.id === 'extra-cycle') {
+          button.textContent = panel.hidden ? 'show another 21 years' : 'hide the extra 21 years';
+        }
+      });
+    }
 
-    document.getElementById('toggle-phases').addEventListener('click', e => {
-      document.body.classList.toggle('show-phases');
-      e.currentTarget.classList.toggle('active');
-    });
+    let displayedMonth;
+    function refreshCalendar() {
+      const pos = position();
+      if (pos.monthsLived !== displayedMonth) {
+        buildGrid(pos);
+        displayedMonth = pos.monthsLived;
+      }
+    }
 
-    buildGrid();
+    refreshCalendar();
+    window.setInterval(refreshCalendar, 60_000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshCalendar();
+    });
   </script>
 </body>
 </html>
